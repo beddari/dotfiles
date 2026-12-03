@@ -114,7 +114,11 @@ function zmx-portal() {
     ldir="$(zmx version | awk '$1 == "socket_dir" { print $2 }')" || return
     for s in $sessions; do
         if ! zmx list --short 2>/dev/null | grep -qx "$s"; then
-            zmx run "$s" -d true || return
+            # zmx run always starts bash; replace it with a login $SHELL,
+            # wiping the screen and scrollback of bash's prompt and the
+            # task marker zmx typed after the command.
+            zmx run "$s" -d exec "$SHELL" -lc \
+                'printf "\e[H\e[2J\e[3J"; exec "$SHELL" -l' || return
             zmx set "$s" role=portal
         fi
     done
