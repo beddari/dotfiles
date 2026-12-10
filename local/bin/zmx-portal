@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+#
+# Publishes zmx sessions on this computer to a remote host, so an agent there
+# drives this computer with plain zmx run, history, send and wait. The remote
+# side cannot create sessions here; publish as many as it needs.
+#
+# Each session's socket is forwarded over Eternal Terminal (et), which keeps
+# the forward through sleep and a change of network. The forward runs in a
+# zmx session of its own, zmx-portal-<host>, so it needs no terminal, and on
+# a Mac caffeinate keeps the computer from idle sleep while it runs. The
+# remote zmx must match the local version, which is the same IPC protocol.
+# Usage: docs/ssh.md.
+#
+
+default_host="192.168.0.3"
+default_sessions=(macos-1 macos-2)
+
+#
+# Prints the usage.
+#
+function usage()
+{
+	cat <<USAGE
+usage: zmx-portal [start] [host] [session...]
+       zmx-portal stop [host]
+       zmx-portal status
+
+  start    publish the sessions to host, making those that are missing;
+           the default. host is $default_host, the sessions
+           ${default_sessions[*]}
+  stop     end the portal to host; the sessions keep running here
+  status   the portals that run, and the sessions each publishes
+USAGE
+}
+
+#
+# Prints an error message and exits.
+#
+function fail()
+{
+	echo "zmx-portal: $1" >&2
+	exit 1
+}
+
+#
+# Prints the name of the zmx session that holds the forward to a host.
+#
+function tunnel_session()
+{
+	local host="$1"
+
+	echo "zmx-portal-$host"
+}
+
+#
+# Succeeds when a zmx session of that name runs here.
+#
+function has_session()
+{
+	local name="$1"
+
+	zmx list --short 2>/dev/null | grep -qxF -- "$name"
+}
+
+#
+# Makes the sessions that are missing. zmx run always starts bash, so each
+# replaces it with a login $SHELL and wipes the screen and scrollback of
+# bash's prompt and of the task marker zmx typed after the command.
+#
+function create_sessions()
+{
+	local name
+
+	for name in "$@"; do
+		has_session "$name" && continue
+		# The session's shell expands $SHELL, not this script.
+		# shellcheck disable=SC2016
+		zmx run "$name" -d exec "$SHELL" -lc \
+			'printf "\e[H\e[2J\e[3J"; exec "$SHELL" -l' >/dev/null ||
+			return $?
+		zmx set "$name" role=portal >/dev/null || return $?
+	done
+}
+
+#
+# Opens an ssh connection to a host that the other ssh and et logins share,
+# so the key is asked once. It closes itself 30 s after its last use; et
+# needs ssh only to log in, and reconnects with a key of its own.
+#
+function open_shared_ssh()
+{
+	local host="$1"
+	local ctl="$2"
+
+	ssh -O check -S "$ctl" "$host" 2>/dev/null && return
+	ssh -f -N -M -S "$ctl" -o ControlPersist=30 "$host" || return $?
+}
+
+#
+# Prints the directory the remote zmx keeps its sockets in, made when
+# missing, and removes the sockets a portal left there. A socket left behind
+# would pass for the new one before et has made it.
+#
+function remote_socket_dir()
+{
+	local host="$1"
+	local ctl="$2"
+	local names=("${@:3}")
+
+	# shellcheck disable=SC2016
+	ssh -S "$ctl" "$host" \
+		'd=$(zmx version 2>/dev/null | awk '\''$1 == "socket_dir" { print $2 }'\'')
+		 d=${d:-${ZMX_DIR:-${XDG_RUNTIME_DIR:?}/zmx}} &&
+		 mkdir -p -m 700 "$d" && cd "$d" && rm -f '"${names[*]@Q}"' &&
+		 echo "$d"'
+}
+
+#
+# Waits up to 20 s for the forwarded sockets to appear on the host.
+#
+function wait_for_sockets()
+{
+	local host="$1"
+	local ctl="$2"
+	local paths=("${@:3}")
+	local check i
+
+	# ssh hands the host one command line, so the paths are quoted into it.
+	check="for p in ${paths[*]@Q}; do [ -S \"\$p\" ] || exit 1; done"
+	for (( i = 0; i < 20; i++ )); do
+		ssh -S "$ctl" "$host" "$check" && return
+		sleep 1
+	done
+	return 1
+}
+
+#
+# Publishes the sessions to a host.
+#
+function cmd_start()
+{
+	local host="${1:-$default_host}"
+	local sessions=("${@:2}")
+	local tunnel ctl ldir rdir name
+	local forwards=() paths=() keep_awake=()
+
+	(( ${#sessions[@]} )) || sessions=("${default_sessions[@]}")
+	tunnel="$(tunnel_session "$host")"
+	has_session "$tunnel" &&
+		fail "a portal to $host runs; zmx-portal stop $host first"
+
+	create_sessions "${sessions[@]}" || fail "making the sessions failed"
+	ldir="$(zmx version | awk '$1 == "socket_dir" { print $2 }')"
+	[[ -n "$ldir" ]] || fail "zmx says no socket_dir here"
+
+	ctl="$HOME/.ssh/zmx-portal-$host.ctl"
+	open_shared_ssh "$host" "$ctl" || fail "ssh to $host failed"
+	rdir="$(remote_socket_dir "$host" "$ctl" "${sessions[@]}")"
+	[[ "$rdir" == /* ]] || fail "no zmx socket_dir on $host"
+
+	for name in "${sessions[@]}"; do
+		forwards+=(-R "$rdir/$name:$ldir/$name")
+		paths+=("$rdir/$name")
+	done
+	[[ "$(uname -s)" == "Darwin" ]] && keep_awake=(caffeinate -i)
+
+	# et's own -S hangs before it logs in (et 7.1.1), so the shared ssh
+	# connection goes to the ssh it runs. --no-persist: a saved et session
+	# that is reattached later comes back without its forwards, so none is
+	# saved.
+	zmx run "$tunnel" -d exec "${keep_awake[@]}" \
+		et --ssh-option "ControlPath=$ctl" --no-persist -N \
+		"${forwards[@]}" "$host" >/dev/null || fail "starting et failed"
+	zmx set "$tunnel" role=portal-tunnel host="$host" \
+		sessions="$(IFS=,; echo "${sessions[*]}")" >/dev/null
+
+	wait_for_sockets "$host" "$ctl" "${paths[@]}" ||
+		fail "the sockets did not appear on $host; zmx attach $tunnel"
+	echo "zmx-portal: ${sessions[*]} -> $host:$rdir"
+}
+
+#
+# Ends the portal to a host. Its sockets stay on the host until a new portal
+# replaces them, and answer nothing meanwhile.
+#
+function cmd_stop()
+{
+	local host="${1:-$default_host}"
+	local tunnel
+
+	tunnel="$(tunnel_session "$host")"
+	has_session "$tunnel" || fail "no portal to $host runs"
+	zmx kill "$tunnel" >/dev/null || fail "stopping $tunnel failed"
+	echo "zmx-portal: the portal to $host is stopped; the sessions run on"
+}
+
+#
+# Prints one line per portal: the host and the sessions it publishes.
+#
+function cmd_status()
+{
+	local line
+
+	line="$(zmx list 2>/dev/null | grep 'role=portal-tunnel')"
+	if [[ -z "$line" ]]; then
+		echo "zmx-portal: no portal runs"
+		return
+	fi
+	echo "$line" |
+		sed -E 's/.*host=([^[:space:]]+).*sessions=([^[:space:]]+).*/\1: \2/'
+}
+
+case "${1:-start}" in
+	start)		shift; cmd_start "$@" ;;
+	stop)		cmd_stop "${2:-}" ;;
+	status)		cmd_status ;;
+	-h|--help|help)	usage ;;
+	-*)		usage >&2; exit 1 ;;
+	*)		cmd_start "$@" ;;
+esac

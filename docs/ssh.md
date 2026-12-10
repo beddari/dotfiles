@@ -196,11 +196,24 @@ Limits:
 ## zmx-portal
 
 `zmx-portal [host] [session...]` hands zmx sessions on this Mac to a remote
-host, so an agent there can type into them. Ctrl-C ends the forward.
+host, so an agent there can type into them: they show in `zmx list` there,
+labelled `role=portal`. Sessions that are missing are made first.
 
+```sh
+zmx-portal mio macos-1 macos-2   # publish; the default host is 192.168.0.3
+zmx-portal status                # the portals that run, and their sessions
+zmx-portal stop mio              # end it; the sessions run on here
+```
+
+- The forward goes over [et](#et), so it survives sleep and a change of
+  network. It runs in the background, in the zmx session
+  `zmx-portal-<host>`; attach to it to see what et says.
+- While it runs, `caffeinate -i` keeps the Mac from idle sleep, on battery
+  too. Closing the lid still sleeps it; the portal is back when it wakes.
+- Starting asks the key once: one ssh connection serves the setup and et's
+  login, and et then reconnects with a key of its own.
 - The remote host gets a shell on this Mac as you, agent included. Use it
   only toward hosts you trust as much as this Mac.
-- Name the host; the default is `192.168.0.3`.
 - `unset SSH_AUTH_SOCK` in a session keeps the agent out of it.
 
 ## et

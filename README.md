@@ -82,7 +82,7 @@ Taskfile.yml   tasks; each calls a script in bin/
 Brewfile       packages for both computers
 bin/           task scripts; functions.sh lists every link
 local/bin/     theme, svg2png, ssh-enclave, ssh-agent-launchd, ssh-sign-agent,
-               ssh-sign-forwarded
+               ssh-sign-forwarded, zmx-portal
 home/          zshrc, zshenv, bashrc, shellenv and shellrc (shared), gitconfig,
                ssh_config
 git/hooks/     commit-msg, run in every repository through core.hooksPath
@@ -92,7 +92,7 @@ docs/          the docs below
 
 | Doc | Covers |
 |---|---|
-| [docs/ssh.md](docs/ssh.md) | Agent, Secure Enclave keys, YubiKey, git signing, et |
+| [docs/ssh.md](docs/ssh.md) | Agent, Secure Enclave keys, YubiKey, git signing, et, zmx-portal |
 | [docs/age.md](docs/age.md) | age identities on the YubiKey, for sops |
 | [docs/themes.md](docs/themes.md) | Themes |
 | [docs/vscodium.md](docs/vscodium.md) | VSCodium |

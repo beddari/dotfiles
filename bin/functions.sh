@@ -91,6 +91,7 @@ local/bin/theme $HOME/.local/bin/theme
 local/bin/svg2png $HOME/.local/bin/svg2png
 local/bin/ssh-sign-agent $HOME/.local/bin/ssh-sign-agent
 local/bin/ssh-sign-forwarded $HOME/.local/bin/ssh-sign-forwarded
+local/bin/zmx-portal $HOME/.local/bin/zmx-portal
 claude/mods/where $HOME/.config/claude/mods/where
 EOF
 	if [[ "$(uname -s)" == "Darwin" ]]; then
