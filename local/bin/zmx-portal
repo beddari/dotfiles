@@ -165,12 +165,13 @@ function cmd_start()
 	[[ "$(uname -s)" == "Darwin" ]] && keep_awake=(caffeinate -i)
 
 	# et's own -S hangs before it logs in (et 7.1.1), so the shared ssh
-	# connection goes to the ssh it runs. --no-persist: a saved et session
-	# that is reattached later comes back without its forwards, so none is
-	# saved.
+	# connection goes to the ssh it runs. --close-on-hangup: stop ends the
+	# session on the host too, which etserver otherwise keeps for good.
+	# --no-persist: a saved et session that is reattached later comes back
+	# without its forwards, so none is saved.
 	zmx run "$tunnel" -d exec "${keep_awake[@]}" \
-		et --ssh-option "ControlPath=$ctl" --no-persist -N \
-		"${forwards[@]}" "$host" >/dev/null || fail "starting et failed"
+		et --ssh-option "ControlPath=$ctl" --close-on-hangup --no-persist \
+		-N "${forwards[@]}" "$host" >/dev/null || fail "starting et failed"
 	zmx set "$tunnel" role=portal-tunnel host="$host" \
 		sessions="$(IFS=,; echo "${sessions[*]}")" >/dev/null
 
