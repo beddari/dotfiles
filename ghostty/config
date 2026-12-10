@@ -7,6 +7,12 @@ shell-integration-features = ssh-env,ssh-terminfo
 # Default is close_tab:this, which would kill all splits in the tab.
 keybind = ctrl+shift+w=close_surface
 
-# zmx detach: send 0x1c (ctrl+\), which is awkward to type on a Norwegian
-# layout where backslash is alt+shift+7.
+# zmx detach, then close the split: ctrl+d for a split attached to zmx, where
+# ctrl+d would end the session. 0x1c is ctrl+\, awkward to type on a
+# Norwegian layout where backslash is alt+shift+7.
 keybind = ctrl+alt+d=text:\x1c
+keybind = chain=close_surface
+
+# Close splits without asking. A split attached to zmx is the common case,
+# and closing it only detaches: the session goes on.
+confirm-close-surface = false
