@@ -22,7 +22,8 @@ workstation. [Homebrew](https://brew.sh) installs the tools,
 - Brave on the Mac without Rewards, Wallet, VPN, AI chat, News or password
   manager; Brave Origin on Ubuntu.
 - Ubuntu: the apt repositories with their keys pinned, GNOME settings from
-  a file, a touch of the YubiKey for `sudo`; AltGr+Space is a plain space.
+  a file, a touch of the YubiKey for `sudo`; AltGr+Space is a plain space;
+  an [et](https://eternalterminal.dev) server, for logins that survive sleep.
 
 ## Set up a new computer
 
@@ -49,8 +50,8 @@ them.
 | Task | Result |
 |---|---|
 | `task brew` | Packages in `Brewfile` installed |
-| `task link` | Links in place, theme applied, Quick Actions installed; safe to rerun |
-| `task status` | Links, theme, packages, ssh-agent, GNOME settings, apt repos |
+| `task link` | Links in place, theme applied, Quick Actions installed, et server started (Ubuntu); safe to rerun |
+| `task status` | Links, theme, packages, ssh-agent, et server, GNOME settings, apt repos |
 | `task theme -- <name>` | Every tool switched to the theme |
 | `task theme-preview` | Prompt and `ls` shown in every theme |
 | `task ssh-enclave -- <command>` | Secure Enclave keys made and loaded (Mac) |
@@ -91,7 +92,7 @@ docs/          the docs below
 
 | Doc | Covers |
 |---|---|
-| [docs/ssh.md](docs/ssh.md) | Agent, Secure Enclave keys, YubiKey, git signing |
+| [docs/ssh.md](docs/ssh.md) | Agent, Secure Enclave keys, YubiKey, git signing, et |
 | [docs/age.md](docs/age.md) | age identities on the YubiKey, for sops |
 | [docs/themes.md](docs/themes.md) | Themes |
 | [docs/vscodium.md](docs/vscodium.md) | VSCodium |

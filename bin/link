@@ -3,8 +3,9 @@
 # Links the dotfiles into the home directory, merges the VSCodium and Claude
 # Code settings, and applies the theme in use, or solarized-osaka-dark on the
 # first run. On macOS it also sets a few defaults, installs the ssh-agent
-# LaunchAgent and the Quick Actions in macos/. On GNOME the Scripts menu of
-# Files gets gnome/nautilus-scripts through the links.
+# LaunchAgent and the Quick Actions in macos/. On Linux it starts Homebrew's
+# et service, the Eternal Terminal server. On GNOME the Scripts menu of Files
+# gets gnome/nautilus-scripts through the links.
 #
 # It can run again: a link is replaced by one to this repository, and a link
 # to a file that this repository no longer has is removed.
@@ -167,6 +168,26 @@ function install_quick_actions()
 	return 0
 }
 
+#
+# Starts etserver, Eternal Terminal's server, as a Homebrew service: a
+# systemd user unit that brew writes from the formula and keeps current. It
+# is left alone when it runs already, since a restart drops the et
+# connections it holds. The formula asks for root and brew warns about it;
+# as the user's own service it serves logins as that user, which is all
+# that is wanted.
+#
+function start_etserver()
+{
+	local running
+
+	running="$(brew services info et --json | jq -r '.[0].running')" ||
+		return $?
+	[[ "$running" == "true" ]] && return
+
+	log "Starting etserver as a Homebrew service ..."
+	brew services start et || return $?
+}
+
 # Read before prune_links, which removes the link when its file has moved.
 theme="$(current_theme)"
 
@@ -186,4 +207,12 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
 	set_macos_defaults    || fail "Setting the macOS defaults failed!"
 	install_ssh_agent     || fail "Starting the ssh-agent LaunchAgent failed!"
 	install_quick_actions || fail "Installing the Quick Actions failed!"
+fi
+
+if [[ "$(uname -s)" == "Linux" ]]; then
+	if command -v etserver >/dev/null; then
+		start_etserver || fail "Starting the et Homebrew service failed!"
+	else
+		log "Homebrew's et is missing, so etserver is not set up. Run: task brew"
+	fi
 fi

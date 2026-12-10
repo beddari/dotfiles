@@ -2,9 +2,9 @@
 #
 # Shows whether each link is in place, the theme in use, whether every
 # package in Brewfile is installed, whether the Claude Code settings are
-# merged, on macOS the ssh-agent and its keys and, on Ubuntu, whether the
-# settings in gnome/settings are in use and the apt repositories in apt/ are
-# installed. Homebrew's glib brings gsettings to the
+# merged, on macOS the ssh-agent and its keys and, on Ubuntu, whether the et
+# server runs, the settings in gnome/settings are in use and the apt
+# repositories in apt/ are installed. Homebrew's glib brings gsettings to the
 # Mac too, so GNOME is checked for by the system, not by gsettings.
 #
 
@@ -119,6 +119,20 @@ function print_quick_actions()
 }
 
 #
+# Prints whether Homebrew's et service, the Eternal Terminal server, runs.
+#
+function print_etserver()
+{
+	local running
+
+	running="$(brew services info et --json 2>/dev/null |
+		jq -r '.[0].running')"
+	if [[ "$running" == "true" ]]; then log "etserver: running"
+	else                                log "etserver: not running. Run: task link"
+	fi
+}
+
+#
 # Prints one line per setting in gnome/settings: ok, or the value in use.
 #
 function print_gnome()
@@ -162,6 +176,8 @@ print_theme
 print_packages
 print_claude
 [[ "$(uname -s)" == "Darwin" ]] && print_ssh_agent && print_quick_actions
+[[ "$(uname -s)" == "Linux" ]] && command -v etserver >/dev/null &&
+	print_etserver
 [[ "$(uname -s)" == "Linux" ]] && command -v gsettings >/dev/null &&
 	print_gnome
 [[ -d /etc/apt/sources.list.d ]] && print_apt

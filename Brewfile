@@ -6,6 +6,7 @@ brew "age-plugin-yubikey"
 brew "coreutils" if OS.mac?             # GNU ls and dircolors, for the themes
 brew "d2" if OS.linux?
 brew "delve" if OS.linux?
+brew "et"                               # Eternal Terminal; on Ubuntu, task link runs its server
 brew "forgejo-cli" if OS.linux?
 brew "git"
 brew "go"

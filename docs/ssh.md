@@ -203,6 +203,24 @@ host, so an agent there can type into them. Ctrl-C ends the forward.
 - Name the host; the default is `192.168.0.3`.
 - `unset SSH_AUTH_SOCK` in a session keeps the agent out of it.
 
+## et
+
+`et mio` is an ssh login that survives sleep and a change of network.
+[Eternal Terminal](https://eternalterminal.dev) logs in with ssh, then keeps
+the session on its own connection, TCP port 2022. `et mio zmx attach dev`
+goes straight into a zmx session, and detaching ends et. A command goes
+after the host: et 7.1.1 takes a `--command` written there as part of the
+command.
+
+- Both ends need Homebrew's `et`, in the `Brewfile`. On Ubuntu, `task link`
+  starts its server as a Homebrew service, a systemd user unit
+  (`sh.brew.et.service`), and `task status` says whether it runs.
+- brew warns that `et` must run as root to start at boot. As your own
+  service it serves logins as you, which is all it is for. It starts at
+  boot when you linger: `loginctl show-user "$USER" -p Linger`, and
+  `sudo loginctl enable-linger "$USER"` when it says no.
+- The port must be open from where you connect. ufw is off on mio.
+
 ## Signing with git
 
 Commits and annotated tags are signed with an ssh key in the agent. The key
